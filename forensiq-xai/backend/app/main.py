@@ -16,15 +16,14 @@ Plus a couple of MVP-necessary extras:
     GET  /timeline       - chronological event timeline (section 10)
     GET  /health
 
-CORS is left open for localhost dev (the React dashboard runs on a
-different port via Vite). No cloud services are used anywhere - this is
-a fully local FastAPI + SQLite app (spec section 8: "Do not require
-cloud services").
+CORS allows the local Vite dashboard and Vercel deployments. Live collection
+can be disabled for a hosted demo API with ENABLE_LIVE_COLLECTION=false.
 """
 
 from __future__ import annotations
 
 import json
+import os
 import platform
 from contextlib import asynccontextmanager
 from typing import Optional
@@ -50,6 +49,14 @@ from app.collector.linux_collector import collect_events as collect_linux_events
 
 # platform.system() value -> canonical OS name used throughout the API.
 _LIVE_COLLECTORS = {"Windows": "Windows", "Darwin": "macOS", "Linux": "Linux"}
+_CLOUD_DEMO = os.getenv("ENABLE_LIVE_COLLECTION", "true").strip().lower() not in {
+    "1", "true", "yes", "on",
+}
+_frontend_origins = [
+    origin.strip().rstrip("/")
+    for origin in os.getenv("FRONTEND_ORIGINS", "").split(",")
+    if origin.strip()
+]
 
 
 @asynccontextmanager
@@ -65,7 +72,7 @@ app = FastAPI(
         "Reconstruction: OS log collection + normalization + Isolation Forest "
         "and an optional LSTM + self-attention deep sequence model, "
         "explainable risk scoring, and graph-based multi-source incident "
-        "reconstruction. Local-only, no cloud dependencies. "
+        "reconstruction. Local-first; can also run as a separately hosted API. "
         "See /docs for interactive API docs."
     ),
     version="0.2.0",
@@ -74,7 +81,12 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # local MVP - tighten if ever exposed beyond localhost
+    allow_origins=[
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        *_frontend_origins,
+    ],
+    allow_origin_regex=r"^https://([a-z0-9-]+\.)*vercel\.app$",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -133,8 +145,9 @@ def health():
     system = platform.system()
     return {
         "status": "ok",
-        "host_os": _LIVE_COLLECTORS.get(system, system),
-        "live_collection_supported": system in _LIVE_COLLECTORS,
+        "host_os": "Cloud" if _CLOUD_DEMO else _LIVE_COLLECTORS.get(system, system),
+        "live_collection_supported": not _CLOUD_DEMO and system in _LIVE_COLLECTORS,
+        "deployment_mode": "cloud-demo" if _CLOUD_DEMO else "local",
     }
 
 
@@ -171,6 +184,8 @@ def _collect_live(
     batch_prefix: str,
     warnings: Optional[list[str]] = None,
 ) -> dict:
+    if _CLOUD_DEMO:
+        raise HTTPException(status_code=400, detail="Live collection is disabled in cloud demo mode.")
     system = platform.system()
     warnings = warnings if warnings is not None else []
     try:
@@ -212,6 +227,8 @@ def collect_safe_incident(db: Session = Depends(get_db)):
     written as log text only - then everything is removed), and collects the
     resulting *real* events as an OBSERVED batch. Needs Administrator/root.
     """
+    if _CLOUD_DEMO:
+        raise HTTPException(status_code=400, detail="Live collection is disabled in cloud demo mode.")
     try:
         incident = safe_incident.run()
     except safe_incident.SafeIncidentError as exc:

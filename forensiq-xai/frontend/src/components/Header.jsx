@@ -23,6 +23,15 @@ function HostStatus({ host }) {
       </span>
     );
   }
+  if (host.deployment_mode === 'cloud-demo') {
+    return (
+      <span className="host-status host-status--warn" role="status">
+        <span className="host-status__dot" />
+        <span><strong>Cloud demo</strong></span>
+        <span className="host-status__sub">Synthetic data only</span>
+      </span>
+    );
+  }
   return (
     <span className={`host-status ${host.live_collection_supported ? 'host-status--ok' : 'host-status--warn'}`} role="status">
       <span className="host-status__dot" />

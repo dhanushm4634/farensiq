@@ -24,6 +24,29 @@ def test_health():
     assert resp.json()["status"] == "ok"
 
 
+def test_cloud_demo_health_and_live_collection_disabled(monkeypatch):
+    monkeypatch.setattr(main, "_CLOUD_DEMO", True)
+
+    health = client.get("/health").json()
+    assert health["deployment_mode"] == "cloud-demo"
+    assert health["host_os"] == "Cloud"
+    assert health["live_collection_supported"] is False
+    assert client.post("/collect").status_code == 400
+    assert client.post("/collect/safe-incident").status_code == 400
+
+
+def test_vercel_origin_is_allowed_by_cors():
+    response = client.options(
+        "/health",
+        headers={
+            "Origin": "https://forensiq-preview.vercel.app",
+            "Access-Control-Request-Method": "GET",
+        },
+    )
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == "https://forensiq-preview.vercel.app"
+
+
 def test_demo_load_then_stats():
     resp = client.post("/demo/load", params={"num_normal_events": 60})
     assert resp.status_code == 200

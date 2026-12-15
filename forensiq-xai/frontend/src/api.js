@@ -1,8 +1,9 @@
-// Thin fetch wrapper for the FastAPI backend. Requests go through the
-// Vite dev-server proxy at /api (see vite.config.js), which forwards
-// to http://127.0.0.1:8000 — no CORS juggling, no hardcoded host.
+// In production, VITE_API_URL points to the separately deployed API.
+// Locally, Vite proxies /api to the backend on port 8000.
 
-const BASE = '/api';
+const configuredApiUrl = import.meta.env.VITE_API_URL?.trim().replace(/\/+$/, '');
+const BASE = configuredApiUrl || '/api';
+export const hasConfiguredApiUrl = Boolean(configuredApiUrl);
 
 async function request(path, options = {}) {
   let res;
@@ -12,7 +13,7 @@ async function request(path, options = {}) {
       ...options,
     });
   } catch {
-    throw new Error('Cannot reach the backend. Make sure it is running on port 8000.');
+    throw new Error('Cannot reach the backend API. Check its URL and availability.');
   }
   if (!res.ok) {
     let detail = res.statusText;
@@ -23,7 +24,7 @@ async function request(path, options = {}) {
       /* ignore parse failure, fall back to statusText */
     }
     if (res.status === 502 || res.status === 504) {
-      detail = 'Cannot reach the backend. Make sure it is running on port 8000.';
+      detail = 'Cannot reach the backend API. Check its URL and availability.';
     }
     throw new Error(detail || `Request to ${path} failed (${res.status})`);
   }

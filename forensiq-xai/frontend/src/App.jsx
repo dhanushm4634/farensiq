@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api } from './api';
+import { api, hasConfiguredApiUrl } from './api';
 import Header from './components/Header';
 import OverviewCards from './components/OverviewCards';
 import SuspiciousTable from './components/SuspiciousTable';
@@ -244,8 +244,18 @@ export default function App() {
       <div className="app-content">
         {host === null && (
           <div className="offline-banner" role="alert">
-            <strong>The backend isn’t reachable.</strong> Start it from the project folder with{' '}
-            <code>start-backend.ps1</code> (Windows) or <code>./start-backend.sh</code> (Linux/macOS). This page reconnects automatically.
+            <strong>The backend isn’t reachable.</strong>{' '}
+            {hasConfiguredApiUrl
+              ? 'Check that VITE_API_URL points to the deployed API and that the API is available.'
+              : import.meta.env.PROD
+                ? 'Set VITE_API_URL in the deployment environment to the public API origin, then redeploy.'
+                : <>Start it from the project folder with <code>start-backend.ps1</code> (Windows) or <code>./start-backend.sh</code> (Linux/macOS).</>}{' '}
+            This page reconnects automatically.
+          </div>
+        )}
+        {host?.deployment_mode === 'cloud-demo' && (
+          <div className="cloud-demo-banner" role="status">
+            <strong>Cloud demo mode.</strong> Live log collection is unavailable here; load the synthetic demo dataset to explore the analysis.
           </div>
         )}
 

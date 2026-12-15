@@ -1,0 +1,3 @@
+# Optional LSTM + self-attention sequence model. Not needed for Isolation Forest
+# scoring, demo data, or graph-based incident reconstruction.
+torch==2.4.1

@@ -11,12 +11,6 @@ scikit-learn==1.5.2
 pandas==2.2.3
 numpy==2.1.1
 
-# ForensiQ-XAI: deep sequence model (LSTM + self-attention) - CPU build is
-# enough, training is small and batch-local. Optional at runtime: if this
-# isn't installed, use_deep_learning=true falls back to Isolation-Forest-only
-# scoring with a note in the /analysis/run response (see app/ml/dl_detector.py).
-torch==2.4.1
-
 # ForensiQ-XAI: graph-based multi-source correlation / incident
 # reconstruction (see app/correlation/incident_graph.py).
 networkx==3.3

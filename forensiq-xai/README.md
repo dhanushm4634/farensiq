@@ -14,7 +14,7 @@ Normalizer                  (common event schema, raw evidence preserved)
         ↓
 Feature Extraction           (rarity/frequency + explainable rule flags)
         ↓
-Isolation Forest  +  LSTM/Self-Attention Deep Sequence Model   (anomaly detection)
+Isolation Forest  +  optional LSTM/Self-Attention Deep Sequence Model
         ↓
 Risk / Suspicion Score        (0-100, explainable: ML + deep model + rules combined)
         ↓
@@ -111,6 +111,10 @@ pip install -r requirements.txt
 on Windows via the `requirements.txt` marker. On macOS/Linux it's skipped — the
 rest of the app still works fully via the demo dataset.
 
+The LSTM + self-attention model is optional. To enable it locally, install
+`requirements-ml.txt`; otherwise analysis uses Isolation Forest and reports
+that deep learning is unavailable when requested.
+
 ### Frontend (any OS with Node.js 18+)
 
 ```powershell
@@ -160,6 +164,43 @@ npm run dev
 
 Open `http://127.0.0.1:5173`. The dev server proxies `/api/*` to the backend
 on port 8000 automatically (see `vite.config.js`) — no CORS setup needed.
+
+## Deploying the frontend on Vercel
+
+The Vercel project serves the static React frontend. The FastAPI backend must
+run as a separate service: the backend uses SQLite and scientific Python
+packages (including scikit-learn, NumPy, and SciPy dependencies), which are
+not a good fit for Vercel's serverless function bundle limits or ephemeral
+filesystem. Use a Python host with persistent storage for the API.
+
+1. Deploy `backend` as a Python web service on a host such as Render or Railway.
+   Set its start command to
+   `uvicorn app.main:app --host 0.0.0.0 --port $PORT`, and provide a persistent
+   disk mounted at `/var/data`.
+2. Set these backend environment variables:
+   - `ENABLE_LIVE_COLLECTION=false` (the API must not collect the hosting
+     provider's logs as if they were your computer's).
+   - `FORENSICS_DB_PATH=/var/data/forensics.db` (keeps demo and analysis data
+     on the persistent disk).
+   - `FRONTEND_ORIGINS=https://your-project.vercel.app` if using a custom
+     frontend domain. `*.vercel.app` preview and production domains are
+     allowed automatically.
+3. In Vercel, import the repository with its **Root Directory** set to the
+   repository root. The root `vercel.json` installs/builds the `frontend`
+   folder and serves it as a single-page app.
+4. In Vercel project settings, add the following Environment Variable for
+   Production (and Preview if desired):
+   - `VITE_API_URL` = the backend's public origin, for example
+     `https://forensiq-api.onrender.com` (no trailing slash and no `/api`
+     suffix).
+5. Redeploy the Vercel project after saving the variable. The app checks
+   `/health` on that API and displays a cloud-demo notice; use **Load demo**
+   to seed the backend's persistent SQLite database.
+
+The frontend's `frontend/.env.example` documents its setting. Locally, leave
+`VITE_API_URL` unset to use the existing Vite `/api` proxy. The optional
+`backend/requirements-ml.txt` installs PyTorch; cloud deployments can omit it
+while retaining Isolation Forest scoring and incident reconstruction.
 
 ---
 
@@ -279,7 +320,7 @@ data.
   self-attention session autoencoder) over the same chronologically-ordered
   batch, alongside Isolation Forest, and folds its reconstruction-error score
   plus an attention-based explanation into risk scoring. Requires `torch`
-  (see `requirements.txt`) and roughly 16+ events in scope; otherwise the
+  (install `requirements-ml.txt`) and roughly 16+ events in scope; otherwise the
   response includes a `deep_learning_note` explaining the fallback.
 - Reconstructed incidents (graph-based multi-source correlation, run after
   analysis has scored a batch):

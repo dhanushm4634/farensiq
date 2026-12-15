@@ -52,6 +52,19 @@
   color: var(--text-primary);
 }
 
+.cloud-demo-banner {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--accent-line);
+  background: var(--accent-soft);
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+.cloud-demo-banner strong {
+  color: var(--text-primary);
+}
+
 .scope-row {
   display: flex;
   align-items: flex-end;
